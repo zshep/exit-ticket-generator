@@ -33,47 +33,55 @@ export default function QuestionEditor() {
     return `${window.location.origin}${shareLink}`;
   }, [shareLink]);
 
-  const handleMakeTicket = async () => {
-    if (!auth.currentUser) {
-      setStatus({
-        state: "error",
-        message: "Auth not ready yet. Refresh and try again.",
-      });
-      return;
-    }
-    if (!questionText.trim()) {
-      setStatus({ state: "error", message: "Question text is required." });
-      return;
-    }
-    if (!questionType) {
-      setStatus({ state: "error", message: "Pick a question type." });
-      return;
-    }
+  // validation helper
+  const validateForm = () => {
+    if (!auth.currentUser) return "Auth no ready yet. Refresh and try again.";
+    if (!questionText.trim()) return "Please fill out the question field.";
+    if (!questionType) return "Please pick a question type.";
 
     // type-specific validation MC
     if (questionType === "multipleChoice") {
-      const anyBlank = mcqData.choices.some((c) => !c.text.trim());
-      if (anyBlank) {
-        setStatus({
-          state: "error",
-          message: "Fill out all 4 answer choices.",
-        });
-        return;
-      }
-      if (!mcqData.correctIds.length) {
-        setStatus({
-          state: "error",
-          message: "Select at least one correct answer.",
-        });
-        return;
-      }
+      if (mcqData.choices.some((c) => !c.text.trim()))
+        return "Fill out all 4 answer choices.";
+      if (!mcqData.correctIds.length)
+        return "Select at least one correct answer.";
     }
 
-    // type-specific validation short response
-    if (questionType === "shortResponse" && !shortData.expectedAnswer.trim()) {
+    //type-specific validation SR
+    if (questionText === "shortResponse" && !shortData.expectedAnswer.trim())
+      return "Enter an expected answer (teacher-only).";
+
+    // no errors
+    return null;
+  };
+
+  // reset helper
+  const resetForm = () => {
+    setQuestionText("");
+    setQuestionType("");
+    setMcqData({
+      allowMultiple: false,
+      choices: [
+        { id: "A", text: "" },
+        { id: "B", text: "" },
+        { id: "C", text: "" },
+        { id: "D", text: "" },
+      ],
+      correctIds: [],
+    });
+    setShortData({ expectedAnswer: "" });
+  };
+
+  const handleMakeTicket = async () => {
+    
+    
+    const error_message = validateForm();
+
+
+    if (error_message) {
       setStatus({
         state: "error",
-        message: "Enter an expected answer (teacher-only).",
+        message: error_message,
       });
       return;
     }
@@ -119,18 +127,12 @@ export default function QuestionEditor() {
 
       //console.log("publicDoc payload", JSON.stringify(publicDoc, null, 2));
 
-      /*
       await Promise.all([
         setDoc(publicRef, publicDoc),
         setDoc(privateRef, privateDoc),
-      ]); */
+      ]);
 
-      await setDoc(publicRef, publicDoc);
-      console.log("public doc saved");
-
-      await setDoc(privateRef, privateDoc);
-      console.log("private doc saved");
-
+       
       setShareLink(`/student/${ticketId}`);
       setStatus({
         state: "success",
@@ -138,19 +140,8 @@ export default function QuestionEditor() {
       });
 
       // reset form
-      setQuestionText("");
-      setQuestionType("");
-      setMcqData({
-        allowMultiple: false,
-        choices: [
-          { id: "A", text: "" },
-          { id: "B", text: "" },
-          { id: "C", text: "" },
-          { id: "D", text: "" },
-        ],
-        correctIds: [],
-      });
-      setShortData({ expectedAnswer: "" });
+      resetForm();
+      
     } catch (err) {
       console.error("Error saving ticket:", err);
       setStatus({ state: "error", message: "Failed to save ticket." });
